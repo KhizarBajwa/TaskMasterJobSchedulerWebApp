@@ -4,7 +4,7 @@
 
 Schedule reminders, pause or resume them, and check when each run finished. The local demo lets you try the workflow without a database or email account.
 
-[Run the demo](#run-locally) · [Configure SQL Server and email](#full-configuration) · [Explore the code](#code-map)
+[Job examples](#what-can-taskmaster-run) · [Run the demo](#run-locally) · [Configure SQL Server and email](#full-configuration) · [Explore the code](#code-map)
 
 ![Schedules dashboard showing a paused payroll reminder and the controls to resume, edit or delete it](docs/screenshots/schedules.svg)
 
@@ -29,6 +29,36 @@ Select **Timesheet reminder** to review the schedule. Choose **Edit** to change 
 </table>
 
 *These screens show the local demo. A completed run means the reminder was prepared. No email was sent.*
+
+## What can TaskMaster run?
+
+A **job** is the work to do. A **schedule** tells TaskMaster when to do it. Today, every schedule runs the same timesheet reminder. Changing its name or timing still runs that reminder.
+
+| Start here | When it runs | What happens |
+| --- | --- | --- |
+| **1. Preview a reminder** | Click **Run now** in the demo | Builds an email from sample employee records and logs the result without sending it. |
+| **2. Send a daily reminder** | Daily at 9 AM, server time | The full app sends the reminder to the configured email address. |
+| **3. Repeat every 24 hours** | First run 24 hours after registration | The interval starts over when the schedule is registered again, including after a restart. |
+| **4. Send a weekly reminder** | Fridays at 3 PM with Quartz cron `0 0 15 ? * FRI` | Uses the same email job on a custom timetable. |
+
+The full app needs SQL Server and an SMTP server. It still uses sample employees, so use a test inbox until you connect a real timesheet system.
+
+### Other jobs you could build
+
+These examples require new code. To support several kinds of work, add a job type to the schedule form and have [JobService](Presentation/Jobs/Service/JobService.cs) select the matching Quartz job. The existing schedule controls and run history can be reused.
+
+| Complexity | Examples | What you would add |
+| --- | --- | --- |
+| Basic | Birthday greetings, meeting reminders, subscription renewals, certificate expiry notices | A source of dates and recipients, plus a message template |
+| Basic | Website availability checks, low disk space alerts, stale file warnings | A check, a threshold and an alert recipient |
+| Intermediate | Daily sales summaries, weekly attendance reports, monthly CSV exports, inventory snapshots | Database queries, report formatting and a delivery destination |
+| Intermediate | Missing timesheet reminders, overdue invoice notices, low stock alerts, support ticket escalations | Rules for deciding who needs a message and a record of notices already sent |
+| Intermediate | Temporary file cleanup, log archiving, expired session removal | Retention rules, a preview of affected records and a recovery plan |
+| Advanced | CRM synchronization, order imports, catalog updates, warehouse data transfers | API access, field mapping, progress tracking and duplicate prevention |
+| Advanced | Backup verification, data quality checks, payment reconciliation | Independent checks, exception reports and a way to retry failed steps safely |
+| Multi-step | Payroll close, month-end reporting, employee onboarding | Dependent steps, approvals, saved progress and a way to resume after failure |
+
+**Payroll close** is the most complex example here. A workflow could check for missing timesheets, notify each supervisor, wait for corrections, escalate unresolved entries, and export approved hours. If the export fails, retry that step without sending the reminders again.
 
 ## Run locally
 
