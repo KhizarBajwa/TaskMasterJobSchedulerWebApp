@@ -1,6 +1,34 @@
-﻿# TaskMaster · .NET 11
+# TaskMaster
 
-A four-layer ASP.NET Core MVC app for scheduling timesheet reminders and reviewing runs. Based on [the original project](https://github.com/KhizarBajwa/TaskMasterJobSchedulerWebApp/tree/b12e492b1340e8fa70c7f55f15e13568e971aaf9).
+**A job scheduler for timesheet reminders** built with ASP.NET Core MVC, .NET 11, Quartz and SQL Server.
+
+Schedule reminders, pause or resume them, and check when each run finished. The local demo lets you try the workflow without a database or email account.
+
+[Run the demo](#run-locally) · [Configure SQL Server and email](#full-configuration) · [Explore the code](#code-map)
+
+![Schedules dashboard showing a paused payroll reminder and the controls to resume, edit or delete it](docs/screenshots/schedules.svg)
+
+### From schedule to run history
+
+Select **Timesheet reminder** to review the schedule. Choose **Edit** to change the timing, then **Resume** and **Run now** to test it. Open **Run history** to see the result.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<strong>Edit a schedule</strong><br><br>
+<a href="docs/screenshots/edit.svg"><img src="docs/screenshots/edit.svg" alt="Edit form with the payroll group and a daily 9 AM trigger" width="100%"></a>
+</td>
+<td width="50%" valign="top">
+<strong>Schedule details</strong><br><br>
+<a href="docs/screenshots/details.svg"><img src="docs/screenshots/details.svg" alt="Details for the payroll timesheet reminder" width="100%"></a>
+<br><br>
+<strong>Run history</strong><br><br>
+<a href="docs/screenshots/run-history.png"><img src="docs/screenshots/run-history.png" alt="Completed reminder with its start and end times in UTC" width="100%"></a>
+</td>
+</tr>
+</table>
+
+*These screens show the local demo. A completed run means the reminder was prepared. No email was sent.*
 
 ## Run locally
 
@@ -41,3 +69,5 @@ Quartz runs daily jobs at 09:00 server time. Simple jobs run every 24 hours from
 - **Presentation** handles forms, schedules jobs, and displays run history.
 
 The original text diagrams describe the 2024 design. The current reminder workflow is in Presentation/Jobs/TimesheetReminderJob.cs.
+
+[Original .NET 8 version](https://github.com/KhizarBajwa/TaskMasterJobSchedulerWebApp/tree/b12e492b1340e8fa70c7f55f15e13568e971aaf9)
