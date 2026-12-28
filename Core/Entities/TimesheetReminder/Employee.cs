@@ -8,8 +8,8 @@ namespace Core.Entities.TimesheetReminder
 {
     public class Employee
     {
-        public string EmployeeID { get; set; }
-        public string EmployeeName { get; set; }
-        public string Email { get; set; }
+        public string EmployeeID { get; set; } = "";
+        public string EmployeeName { get; set; } = "";
+        public string Email { get; set; } = "";
     }
 }

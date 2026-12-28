@@ -1,73 +1,50 @@
-﻿using Core.Entities;
+using Core.Entities;
 using Core.Interfaces.Repositories;
 using Core.Interfaces.Services;
-using Infrastructure.Repositories;
+#if !DEMO
 using Quartz;
+#endif
 
-namespace Presentation.Jobs
+namespace Presentation.Jobs;
+
+#if !DEMO
+[DisallowConcurrentExecution]
+public class TimesheetReminderJob(ReminderRunner runner) : IJob
 {
-    public class TimesheetReminderJob : IJob
+    public Task Execute(IJobExecutionContext context) =>
+        runner.RunAsync(context.MergedJobDataMap.GetInt("JobId"));
+}
+#endif
+
+public class ReminderRunner(IJobScheduleRepository schedules, IJobRunLogRepository runs,
+    INotificationService notifications)
+{
+    public async Task RunAsync(int id)
     {
-        private readonly IJobRunLogRepository _jobRunLogRepository;
-        private readonly IJobScheduleRepository _jobScheduleRepository;
-        private readonly INotificationService _notificationService;
-        public TimesheetReminderJob(IJobRunLogRepository jobRunLogRepository, IJobScheduleRepository jobScheduleRepository, INotificationService notificationService)
+        var job = await schedules.GetByIdAsync(id);
+        if (job is null || !job.IsActive || job.IsCancelled) return;
+
+        var run = new JobRunLog
         {
-            _jobRunLogRepository = jobRunLogRepository;
-            _jobScheduleRepository = jobScheduleRepository;
-            _notificationService = notificationService;
+            JobSchedule_JobId = id, JobSchedule = job, Server = Environment.MachineName,
+            StartDate = DateTime.UtcNow, StatusId = JobRunLog.Running
+        };
+        await runs.AddAsync(run);
+        try
+        {
+            await notifications.SendTimeSheetReminderEmail(run.JobRunId);
+            run.StatusId = JobRunLog.Completed;
         }
-        public async Task Execute(IJobExecutionContext context)
+        catch
         {
-            // Log the start time of the job execution
-            var startTime = DateTime.Now;
-
-            try
-            {
-                // Fetch job schedule details using context.JobDetail.Key
-                var jobKey = context.JobDetail.Key;
-                var jobSchedule = await _jobScheduleRepository.GetByIdAsync(Convert.ToInt32(jobKey.Name));
-
-                if (jobSchedule == null || jobSchedule.IsCancelled)
-                {
-                    Console.WriteLine("Job is either cancelled or not found.");
-                    return;
-                }
-
-                // Log job execution start in JobRunLog
-                var jobRunLog = new JobRunLog
-                {
-                    JobSchedule_JobId = jobSchedule.JobId,
-                    StartDate = startTime,
-                    StatusId = 1, // 1 for 'Running'
-                    Server = Environment.MachineName
-                };
-
-                await _jobRunLogRepository.AddAsync(jobRunLog);
-
-                // Execute the job logic - sending timesheet reminders
-                _notificationService.SendTimeSheetReminderEmail(jobRunLog.JobRunId);
-
-                // Update job log as success after sending the reminder
-                jobRunLog.StatusId = 2; // 2 for 'Completed'
-                jobRunLog.EndDate = DateTime.Now;
-                await _jobRunLogRepository.UpdateAsync(jobRunLog);
-            }
-            catch (Exception ex)
-            {
-                // If any exception occurs, log it as a failure
-                var jobRunLog = new JobRunLog
-                {
-                    JobSchedule_JobId = Convert.ToInt32(context.JobDetail.Key.Name),
-                    StartDate = startTime,
-                    EndDate = DateTime.Now,
-                    StatusId = 3, // 3 for 'Failed'
-                    Server = Environment.MachineName
-                };
-
-                await _jobRunLogRepository.AddAsync(jobRunLog);
-                Console.WriteLine($"Error executing TimesheetReminderJob: {ex.Message}");
-            }
+            run.StatusId = JobRunLog.Failed;
+            throw;
+        }
+        finally
+        {
+            // Update the original row even when delivery fails.
+            run.EndDate = DateTime.UtcNow;
+            await runs.UpdateAsync(run);
         }
     }
 }

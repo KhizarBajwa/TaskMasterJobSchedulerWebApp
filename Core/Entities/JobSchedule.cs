@@ -11,15 +11,15 @@ namespace Core.Entities
     {
         [Key]
         public int JobId { get; set; }
-        public string JobName { get; set; }
-        public string JobGroup { get; set; }
-        public string Description { get; set; }
-        public string NumberOfThreads { get; set; }
-        // This expression means run every 30 seconds "0/30 * * * * ?"
-        public string CronTriggerExpression { get; set; }
-        public string TriggerType { get; set; } // Cron, Daily, Simple
-        public string TriggerName { get; set; }
-        public bool IsCancelled { get; set; } // New property
+        [Required] public string JobName { get; set; } = "";
+        [Required] public string JobGroup { get; set; } = "";
+        public string? Description { get; set; } = "";
+        public string NumberOfThreads { get; set; } = "1";
+
+        public string? CronTriggerExpression { get; set; } = "";
+        [Required] public string TriggerType { get; set; } = "";
+        [Required] public string TriggerName { get; set; } = "";
+        public bool IsCancelled { get; set; }
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }
     }

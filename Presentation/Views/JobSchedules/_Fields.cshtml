@@ -1,0 +1,17 @@
+@model Core.Entities.JobSchedule
+<div asp-validation-summary="All"></div>
+<input type="hidden" asp-for="JobId" />
+<label>Job name<input asp-for="JobName" required /></label>
+<label>Group<input asp-for="JobGroup" required /></label>
+<label>Description<input asp-for="Description" /></label>
+<label>Threads<input asp-for="NumberOfThreads" type="number" min="1" required /></label>
+<label>Trigger name<input asp-for="TriggerName" required /></label>
+<label>Schedule<select asp-for="TriggerType">
+    <option value="Daily">Daily at 9 AM (server time)</option>
+    <option value="Simple">Every 24 hours</option>
+    @if (!Presentation.Jobs.DemoMode.Enabled) { <option value="Cron">Cron expression</option> }
+</select></label>
+@if (!Presentation.Jobs.DemoMode.Enabled) {
+    <label>Quartz expression for Cron schedules<input asp-for="CronTriggerExpression" placeholder="0 0 9 ? * MON" /></label>
+}
+<label><input asp-for="IsCancelled" /> Stopped</label>

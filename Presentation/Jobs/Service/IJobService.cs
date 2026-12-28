@@ -1,17 +1,12 @@
-﻿using Core.Entities;
-using Quartz;
-using Quartz.Impl;
+using Core.Entities;
 
-namespace Presentation.Jobs.Service
+namespace Presentation.Jobs.Service;
+
+public interface IJobService
 {
-    public interface IJobService
-    {
-        JobDetailImpl BuildJobDetail(JobSchedule jobSchedule);        
-        Task<bool> PauseJobAsync(string jobName, string jobGroup);
-        Task<bool> ResumeJobAsync(string jobName, string jobGroup);
-        Task<bool> RunJobAsync(string jobName, string jobGroup);
-        Task<bool> DeleteJobAsync(string jobName, string jobGroup);
-        Task<bool> StopJobAsync(string jobName, string jobGroup);
-        JobSchedule CloneJob(JobSchedule originalJob);
-    }
+    Task<Dictionary<int, DateTimeOffset>> RunningJobsAsync();
+    bool IsValid(JobSchedule schedule);
+    Task SyncAsync(JobSchedule schedule);
+    Task RemoveAsync(int id);
+    Task RunAsync(JobSchedule schedule);
 }

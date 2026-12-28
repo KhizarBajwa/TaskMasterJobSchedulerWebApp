@@ -1,9 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
-using Core.Entities.TimesheetReminder; // Adjust based on your namespaces
+using Core.Entities.TimesheetReminder;
 using Core.Interfaces.Repositories;
 using Dapper;
 using Microsoft.Extensions.Configuration;
@@ -25,7 +24,6 @@ namespace Infrastructure.Repositories
             _connectionStringLas = _configuration.GetConnectionString("DefaultConnection_LAS");
         }
 
-        // Retrieves all employees who are not supervisors
         public async Task<IEnumerable<Employee>> GetAllEmployeesAsync()
         {
             const string query = @"
@@ -43,19 +41,18 @@ namespace Infrastructure.Repositories
                 }
                 catch (Exception ex)
                 {
-                    // Log the exception (use a logger if available)
+
                     throw new Exception("Error fetching employees.", ex);
                 }
             }
         }
 
-        // Retrieves all supervisors
         public async Task<IEnumerable<Supervisor>> GetAllSupervisorsAsync()
         {
             const string query = @"
             SELECT DISTINCT e.EmployeeID, e.EmployeeName, aduser.mail AS Email
             FROM LAS.dbo.SupervisorDelegate sup
-            INNER JOIN dps_common.dbo.Employee e ON e.EmployeeID = sup.assignedBY 
+            INNER JOIN dps_common.dbo.Employee e ON e.EmployeeID = sup.assignedBY
             INNER JOIN dps_common.dbo.aduser aduser ON e.EmployeeID = aduser.PS_EmployeeID
             WHERE sup.assignedby IS NOT NULL AND e.EmployeeDPS_Status = 'A';
         ";
@@ -68,13 +65,12 @@ namespace Infrastructure.Repositories
                 }
                 catch (Exception ex)
                 {
-                    // Log the exception (use a logger if available)
+
                     throw new Exception("Error fetching supervisors.", ex);
                 }
             }
         }
 
-        // Retrieves all subordinates for a supervisor
         public async Task<List<EmployeeSubOrdinatDto>> GetAllSupervisorsEmployeesAsync(string supervisorEmployeeId)
         {
             const string storedProcedure = "cp_GetEmpListing";
@@ -94,13 +90,12 @@ namespace Infrastructure.Repositories
                 }
                 catch (Exception ex)
                 {
-                    // Log the exception (use a logger if available)
+
                     throw new Exception("Error fetching supervisor's employees.", ex);
                 }
             }
         }
 
-        // Retrieves an employee's email by their name
         public async Task<string> GetMailByEmployeeNameAsync(string employeeName)
         {
             const string query = @"
@@ -118,13 +113,12 @@ namespace Infrastructure.Repositories
                 }
                 catch (Exception ex)
                 {
-                    // Log the exception (use a logger if available)
+
                     throw new Exception("Error fetching employee email.", ex);
                 }
             }
         }
 
-        // Retrieves employees who did not submit their timesheets last week
         public async Task<IEnumerable<Employee>> GetEmployeesWhoDidNotSubmitTimesheetLastWeekAsync()
         {
             const string query = @"
@@ -159,7 +153,7 @@ namespace Infrastructure.Repositories
                 }
                 catch (Exception ex)
                 {
-                    // Log the exception (use a logger if available)
+
                     throw new Exception("Error fetching employees who did not submit timesheets.", ex);
                 }
             }

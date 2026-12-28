@@ -8,6 +8,6 @@ namespace Core.Interfaces.Services
 {
     public interface INotificationService
     {
-        void SendTimeSheetReminderEmail(int jobRunId);
+        Task SendTimeSheetReminderEmail(int jobRunId);
     }
 }

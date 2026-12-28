@@ -22,14 +22,14 @@ namespace Infrastructure.Repositories
         public async Task<IEnumerable<JobRunLog>> GetAllAsync()
         {
             return await _context.JobRunLogs
-                .Include(jr => jr.JobSchedule) // Include the JobSchedule navigation property
+                .Include(jr => jr.JobSchedule)
                 .ToListAsync();
         }
 
         public async Task<JobRunLog> GetByIdAsync(int id)
         {
             return await _context.JobRunLogs
-                .Include(jr => jr.JobSchedule) // Include JobSchedule when retrieving by id
+                .Include(jr => jr.JobSchedule)
                 .FirstOrDefaultAsync(jr => jr.JobRunId == id);
         }
 
@@ -41,7 +41,8 @@ namespace Infrastructure.Repositories
 
         public async Task UpdateAsync(JobRunLog jobRunLog)
         {
-            _context.JobRunLogs.Update(jobRunLog);
+            // Save the run without overwriting any schedule edits made while it ran.
+            _context.Entry(jobRunLog).State = EntityState.Modified;
             await _context.SaveChangesAsync();
         }
 

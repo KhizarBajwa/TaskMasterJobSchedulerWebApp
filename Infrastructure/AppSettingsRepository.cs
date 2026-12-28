@@ -19,7 +19,6 @@ namespace Infrastructure
             _configuration = configuration;
         }
 
-        // Existing method to get boolean value
         public bool GetBooleanValue(string appSettingName)
         {
             if (_configuration[appSettingName] == null)
@@ -36,7 +35,6 @@ namespace Infrastructure
             }
         }
 
-        // Get integer value from app settings
         public int GetIntValue(string appSettingName)
         {
             if (_configuration[appSettingName] == null)
@@ -53,7 +51,6 @@ namespace Infrastructure
             }
         }
 
-        // Get a strongly-typed section from appsettings.json
         public T GetSection<T>(string sectionName)
         {
             if (_configuration.GetSection(sectionName) == null)
@@ -70,7 +67,6 @@ namespace Infrastructure
             }
         }
 
-        // Get a list of values from a section in appsettings.json
         public IEnumerable<T> GetSectionValues<T>(string sectionName)
         {
             var section = _configuration.GetSection(sectionName);
@@ -88,7 +84,6 @@ namespace Infrastructure
             }
         }
 
-        // Get a secure string value from appsettings.json
         public SecureString GetSecureStringValue(string appSettingName)
         {
             if (_configuration[appSettingName] == null)
@@ -112,7 +107,6 @@ namespace Infrastructure
             }
         }
 
-        // Get a list of string values from appsettings.json
         public IEnumerable<string> GetStringList(string appSettingName)
         {
             if (_configuration.GetSection(appSettingName) == null)
@@ -129,7 +123,6 @@ namespace Infrastructure
             }
         }
 
-        // Get a string value from appsettings.json
         public string GetStringValue(string appSettingName)
         {
             if (_configuration[appSettingName] == null)

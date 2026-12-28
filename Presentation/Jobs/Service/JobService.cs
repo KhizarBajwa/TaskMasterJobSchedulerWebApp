@@ -1,197 +1,80 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using Core.Entities.TimesheetReminder;
 using Core.Entities;
-using Core.Interfaces.Repositories;
-using Microsoft.Extensions.Logging;
+#if !DEMO
 using Quartz;
-using Quartz.Impl;
+#endif
 
-namespace Presentation.Jobs.Service
+namespace Presentation.Jobs.Service;
+
+#if DEMO
+// The preview runs jobs only when you press Run.
+public class JobService(ReminderRunner runner) : IJobService
 {
-    public class JobService : IJobService
+    public Task<Dictionary<int, DateTimeOffset>> RunningJobsAsync() =>
+        Task.FromResult(new Dictionary<int, DateTimeOffset>());
+
+    public bool IsValid(JobSchedule schedule) => schedule.TriggerType is "Daily" or "Simple";
+    public Task SyncAsync(JobSchedule schedule) => Task.CompletedTask;
+    public Task RemoveAsync(int id) => Task.CompletedTask;
+    public Task RunAsync(JobSchedule schedule) => runner.RunAsync(schedule.JobId);
+}
+#else
+public class JobService(ISchedulerFactory factory) : IJobService
+{
+    public async Task<Dictionary<int, DateTimeOffset>> RunningJobsAsync()
     {
-        private readonly IExecutionLogRepository _executionLogRepository;
-        private readonly ISchedulerFactory _schedulerFactory;
-        private readonly ILogger<JobService> _logger;
-
-        public JobService(IExecutionLogRepository executionLogRepository, ISchedulerFactory schedulerFactory, ILogger<JobService> logger)
-        {
-            _executionLogRepository = executionLogRepository;
-            _schedulerFactory = schedulerFactory;
-            _logger = logger;
-        }
-
-        // Builds the JobDetail object based on the provided JobSchedule
-        public JobDetailImpl BuildJobDetail(JobSchedule jobSchedule)
-        {
-            return (JobDetailImpl)JobBuilder.Create<TimesheetReminderJob>()
-                .WithIdentity(jobSchedule.JobName, jobSchedule.JobGroup)
-                .UsingJobData("JobName", jobSchedule.JobName)
-                .UsingJobData("JobGroup", jobSchedule.JobGroup)
-                .Build();
-        }
-
-        // Builds the Trigger object based on the provided JobSchedule
-        public ITrigger BuildTrigger(JobSchedule jobSchedule)
-        {
-            ITrigger trigger = null;
-
-            switch (jobSchedule.TriggerType)
-            {
-                case "Cron":
-                    trigger = TriggerBuilder.Create()
-                        .WithIdentity(jobSchedule.TriggerName, jobSchedule.JobGroup)
-                        .WithCronSchedule(jobSchedule.CronTriggerExpression)
-                        .Build();
-                    break;
-
-                case "Daily":
-                    trigger = TriggerBuilder.Create()
-                        .WithIdentity(jobSchedule.TriggerName, jobSchedule.JobGroup)
-                        .WithDailyTimeIntervalSchedule(s => s.OnEveryDay())
-                        .Build();
-                    break;
-
-                case "Simple":
-                    trigger = TriggerBuilder.Create()
-                        .WithIdentity(jobSchedule.TriggerName, jobSchedule.JobGroup)
-                        .WithSimpleSchedule(s => s.WithIntervalInHours(24).RepeatForever())
-                        .Build();
-                    break;
-            }
-
-            return trigger;
-        }
-
-        // Pauses a job
-        public async Task<bool> PauseJobAsync(string jobName, string jobGroup)
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = new JobKey(jobName, jobGroup);
-
-            if (await scheduler.CheckExists(jobKey))
-            {
-                await scheduler.PauseJob(jobKey);
-                _logger.LogInformation("Job paused: {JobName} in group {JobGroup}", jobName, jobGroup);
-                return true;
-            }
-
-            _logger.LogWarning("Job does not exist: {JobName} in group {JobGroup}", jobName, jobGroup);
-            return false;
-        }
-
-        // Resumes a paused job
-        public async Task<bool> ResumeJobAsync(string jobName, string jobGroup)
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = new JobKey(jobName, jobGroup);
-
-            if (await scheduler.CheckExists(jobKey))
-            {
-                await scheduler.ResumeJob(jobKey);
-                _logger.LogInformation("Job resumed: {JobName} in group {JobGroup}", jobName, jobGroup);
-                return true;
-            }
-
-            _logger.LogWarning("Job does not exist: {JobName} in group {JobGroup}", jobName, jobGroup);
-            return false;
-        }
-
-        // Manually triggers (runs) a job
-        public async Task<bool> RunJobAsync(string jobName, string jobGroup)
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = new JobKey(jobName, jobGroup);
-
-            if (!await scheduler.CheckExists(jobKey))
-            {
-                _logger.LogWarning("Job does not exist: {JobName} in group {JobGroup}", jobName, jobGroup);
-                return false;
-            }
-
-            await scheduler.TriggerJob(jobKey);
-            _logger.LogInformation("Job manually triggered: {JobName} in group {JobGroup}", jobName, jobGroup);
-
-            // Log the execution
-            var log = new ExecutionLog
-            {
-                JobName = jobName,
-                JobGroup = jobGroup,
-                FireTimeUtc = DateTimeOffset.UtcNow,
-                Result = "Triggered Manually",
-                IsSuccess = true,
-                DateAddedUtc = DateTimeOffset.UtcNow
-            };
-
-            await _executionLogRepository.AddAsync(log);
-
-            return true;
-        }
-
-        // Deletes a job
-        public async Task<bool> DeleteJobAsync(string jobName, string jobGroup)
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = new JobKey(jobName, jobGroup);
-
-            if (await scheduler.CheckExists(jobKey))
-            {
-                await scheduler.DeleteJob(jobKey);
-                _logger.LogInformation("Job deleted: {JobName} in group {JobGroup}", jobName, jobGroup);
-                return true;
-            }
-
-            _logger.LogWarning("Job does not exist: {JobName} in group {JobGroup}", jobName, jobGroup);
-            return false;
-        }
-
-        // Stops a job (marks it as canceled)
-        public async Task<bool> StopJobAsync(string jobName, string jobGroup)
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            var jobKey = new JobKey(jobName, jobGroup);
-
-            if (await scheduler.CheckExists(jobKey))
-            {
-                await scheduler.PauseJob(jobKey);
-
-                var log = new ExecutionLog
-                {
-                    JobName = jobName,
-                    JobGroup = jobGroup,
-                    FireTimeUtc = DateTimeOffset.UtcNow,
-                    Result = "Stopped",
-                    IsSuccess = false,
-                    DateAddedUtc = DateTimeOffset.UtcNow
-                };
-
-                await _executionLogRepository.AddAsync(log);
-
-                _logger.LogInformation("Job stopped: {JobName} in group {JobGroup}", jobName, jobGroup);
-                return true;
-            }
-
-            _logger.LogWarning("Job does not exist: {JobName} in group {JobGroup}", jobName, jobGroup);
-            return false;
-        }
-
-        // Clones a job
-        public JobSchedule CloneJob(JobSchedule originalJob)
-        {
-            var clonedJob = new JobSchedule
-            {
-                JobName = originalJob.JobName + "_Clone",
-                JobGroup = originalJob.JobGroup,
-                CronTriggerExpression = originalJob.CronTriggerExpression,
-                TriggerType = originalJob.TriggerType,
-                TriggerName = originalJob.TriggerName + "_Clone"
-            };
-
-            return clonedJob;
-        }
+        var scheduler = await factory.GetScheduler();
+        var running = await scheduler.GetCurrentlyExecutingJobs();
+        var started = new Dictionary<int, DateTimeOffset>();
+        foreach (var job in running)
+            started[job.MergedJobDataMap.GetInt("JobId")] = job.FireTimeUtc;
+        return started;
     }
 
+    // The database ID stays the same when a user renames a job.
+    private static JobKey Key(int id) => new(id.ToString(), "TaskMaster");
+
+    public bool IsValid(JobSchedule schedule) => schedule.TriggerType switch
+    {
+        "Daily" or "Simple" => true,
+        "Cron" => !string.IsNullOrWhiteSpace(schedule.CronTriggerExpression) && CronExpression.IsValidExpression(schedule.CronTriggerExpression),
+        _ => false
+    };
+
+    public async Task SyncAsync(JobSchedule schedule)
+    {
+        if (!schedule.IsActive || schedule.IsCancelled)
+        {
+            await RemoveAsync(schedule.JobId);
+            return;
+        }
+
+        var key = Key(schedule.JobId);
+        var job = JobBuilder.Create<TimesheetReminderJob>().WithIdentity(key)
+            .UsingJobData("JobId", schedule.JobId).Build();
+        var trigger = TriggerBuilder.Create().WithIdentity(key.Name, key.Group).ForJob(key);
+        var next = schedule.TriggerType switch
+        {
+            "Cron" when schedule.CronTriggerExpression != null =>
+                trigger.WithCronSchedule(schedule.CronTriggerExpression).Build(),
+            "Daily" => trigger.WithCronSchedule("0 0 9 * * ?").Build(),
+            "Simple" => trigger.StartAt(DateTimeOffset.UtcNow.AddDays(1))
+                .WithSimpleSchedule(s => s.WithIntervalInHours(24).RepeatForever()).Build(),
+            _ => throw new ArgumentException("Unknown schedule type.")
+        };
+        var scheduler = await factory.GetScheduler();
+        await scheduler.ScheduleJob(job, new ITrigger[] { next }, true);
+    }
+
+    public async Task RemoveAsync(int id)
+    {
+        var scheduler = await factory.GetScheduler();
+        await scheduler.DeleteJob(Key(id));
+    }
+
+    public async Task RunAsync(JobSchedule schedule)
+    {
+        var scheduler = await factory.GetScheduler();
+        await scheduler.TriggerJob(Key(schedule.JobId));
+    }
 }
+#endif

@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup Condition="'$(Demo)' == 'true'">
+    <DefineConstants>$(DefineConstants);DEMO</DefineConstants>
+    <BaseIntermediateOutputPath>obj/demo/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/demo/</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

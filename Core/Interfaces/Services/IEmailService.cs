@@ -9,6 +9,6 @@ namespace Core.Interfaces.Services
     public interface IEmailService
     {
         Task SendEmailAsync(string emailTo, string emailSubject, string emailBody,
-            string? emailCc = null, string attachment = null, bool includeAlternateview = false);
+            string? emailCc = null, string? attachment = null, bool includeAlternateview = false);
     }
 }

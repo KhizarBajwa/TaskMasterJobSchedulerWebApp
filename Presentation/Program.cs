@@ -1,104 +1,65 @@
+using Microsoft.AspNetCore.DataProtection;
+using Application.UseCases;
 using Core.Interfaces.Repositories;
+using Core.Interfaces.Services;
+using Core.Interfaces.Settings;
+using Infrastructure.Services;
+using Presentation.Jobs;
+using Presentation.Jobs.Service;
+using Presentation.Settings;
+#if !DEMO
 using Infrastructure.Data;
 using Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
-using System.Configuration;
 using Quartz;
-using Presentation.Jobs;
-using Presentation.Jobs.Service;
-
+#endif
 
 var builder = WebApplication.CreateBuilder(args);
-
-
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-
-//Add repository to the container.
-builder.Services.AddScoped<IJobScheduleRepository, JobScheduleRepository>();
-builder.Services.AddScoped<IJobRunLogRepository, JobRunLogRepository>();
-builder.Services.AddScoped<IExecutionLogRepository, ExecutionLogRepository>();
-builder.Services.AddScoped<IJobService, JobService>();
-
-// Add Quartz services
-builder.Services.AddQuartz(q =>
-{
-    // Use DI for jobs
-    q.UseMicrosoftDependencyInjectionJobFactory();
-});
-
-
-
-// Add services to the container.
-builder.Services.AddControllersWithViews();
+var services = builder.Services;
+services.AddControllersWithViews(options =>
+    options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()));
+services.AddScoped<IJobService, JobService>();
+services.AddScoped<ReminderRunner>();
+services.AddScoped<INotificationService, NotificationService>();
+services.AddScoped<IEmailFormatterService, EmailFormatterService>();
+services.AddScoped<IEmailTemplateService, EmailTemplateService>();
+services.AddScoped<ISmtpSettings, SmtpSettings>();
+#if DEMO
+builder.Logging.ClearProviders().AddConsole();
+services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo("obj/demo/local-keys")).UseEphemeralDataProtectionProvider();
+services.AddSingleton<IJobScheduleRepository, DemoSchedules>();
+services.AddSingleton<IJobRunLogRepository, DemoRuns>();
+services.AddScoped<IEmailService, PreviewMail>();
+#else
+var connection = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connection))
+    throw new InvalidOperationException("Set ConnectionStrings__DefaultConnection or build with -p:Demo=true.");
+services.AddDbContext<ApplicationDbContext>(db => db.UseSqlServer(connection));
+services.AddScoped<IJobScheduleRepository, JobScheduleRepository>();
+services.AddScoped<IJobRunLogRepository, JobRunLogRepository>();
+services.AddScoped<IExecutionLogRepository, ExecutionLogRepository>();
+services.AddScoped<IEmailService, EmailService>();
+services.AddQuartz();
+services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
+#endif
 
 var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (!app.Environment.IsDevelopment())
+#if DEMO
+if (args.Contains("--self-test"))
 {
-    app.UseExceptionHandler("/Home/Error");
+    await DemoCheck.RunAsync(app.Services);
+    return;
 }
+#endif
+#if !DEMO
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var schedules = scope.ServiceProvider.GetRequiredService<IJobScheduleRepository>();
+    var jobs = scope.ServiceProvider.GetRequiredService<IJobService>();
+    foreach (var schedule in await schedules.GetActiveJobSchedulesAsync())
+        await jobs.SyncAsync(schedule);
+}
+#endif
 app.UseStaticFiles();
-
-app.UseRouting();
-
-app.UseAuthorization();
-
-// Dynamically schedule jobs from the database
-using (var scope = app.Services.CreateScope())
-{
-    var scheduler = await scope.ServiceProvider.GetRequiredService<ISchedulerFactory>().GetScheduler();
-    var jobScheduleRepository = scope.ServiceProvider.GetRequiredService<IJobScheduleRepository>();
-
-    var jobSchedules = await jobScheduleRepository.GetActiveJobSchedulesAsync();
-
-    foreach (var jobSchedule in jobSchedules)
-    {
-        var jobKey = new JobKey(jobSchedule.JobName, jobSchedule.JobGroup);
-
-        if (await scheduler.CheckExists(jobKey))
-        {
-            continue; // Job already exists, skip scheduling
-        }
-
-        var jobDetail = JobBuilder.Create<TimesheetReminderJob>() // or whatever job class you have
-                                  .WithIdentity(jobKey)
-                                  .Build();
-
-        ITrigger trigger = null;
-
-        // Create the appropriate trigger based on the trigger type
-        if (jobSchedule.TriggerType == "Cron")
-        {
-            trigger = TriggerBuilder.Create()
-                                    .WithIdentity(jobSchedule.TriggerName, jobSchedule.JobGroup)
-                                    .WithCronSchedule(jobSchedule.CronTriggerExpression)
-                                    .Build();
-        }
-        else if (jobSchedule.TriggerType == "Daily")
-        {
-            trigger = TriggerBuilder.Create()
-                                    .WithIdentity(jobSchedule.TriggerName, jobSchedule.JobGroup)
-                                    .WithDailyTimeIntervalSchedule(x => x.OnEveryDay())
-                                    .Build();
-        }
-        else if (jobSchedule.TriggerType == "Simple")
-        {
-            trigger = TriggerBuilder.Create()
-                                    .WithIdentity(jobSchedule.TriggerName, jobSchedule.JobGroup)
-                                    .WithSimpleSchedule(x => x.WithIntervalInHours(24).RepeatForever())
-                                    .Build();
-        }
-
-        // Schedule the job
-        await scheduler.ScheduleJob(jobDetail, trigger);
-    }
-}
-
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}");
-
+app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 app.Run();
